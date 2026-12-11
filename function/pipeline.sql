@@ -13,8 +13,7 @@ WHEN NOT MATCHED THEN
   VALUES (batch.load_job_id, @file_uri, @loaded_at, @row_count);
 
 CREATE OR REPLACE TABLE `silver.calls_clean`
-PARTITION BY call_date
-CLUSTER BY queue_id AS
+PARTITION BY call_date AS
 SELECT
   call_id,
   queue_id,

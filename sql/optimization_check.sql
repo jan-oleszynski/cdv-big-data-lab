@@ -1,10 +1,24 @@
--- Po przetworzeniu dużej próbki ustaw datę połączeń w UTC i uruchom z katalogu repozytorium:
+-- Po załadowaniu miesiąca danych wybierz dzień z tego miesiąca i uruchom z katalogu repozytorium.
 -- bq --location=europe-central2 query --use_legacy_sql=false --nouse_cache \
---   --parameter='report_date:DATE:YYYY-MM-DD' < sql/optimization_check.sql
--- Sprawdź zgodność obu wyników i porównaj total_bytes_processed z dwóch zadań
--- podrzędnych SELECT w szczegółach wykonania skryptu w BigQuery.
+--   --parameter='report_date:DATE:2026-11-02' < sql/optimization_check.sql
+-- W szczegółach wykonania porównaj total_bytes_processed osobno dla par 1–2 i 3–4.
 
--- Silver: obliczenie raportu z pojedynczych połączeń.
+-- 1. Silver z filtrem na jedną partycję dzienną.
+SELECT
+  COUNT(*) AS call_count,
+  SUM(wait_seconds) AS total_wait_seconds
+FROM `silver.calls_clean`
+WHERE call_date = @report_date;
+
+-- 2. Ta sama agregacja na Silver dla całego miesiąca wybranej daty.
+SELECT
+  COUNT(*) AS call_count,
+  SUM(wait_seconds) AS total_wait_seconds
+FROM `silver.calls_clean`
+WHERE call_date >= DATE_TRUNC(@report_date, MONTH)
+  AND call_date < DATE_ADD(DATE_TRUNC(@report_date, MONTH), INTERVAL 1 MONTH);
+
+-- 3. Silver z obliczeniem dziennego raportu z pojedynczych połączeń.
 SELECT
   call_date,
   queue_id,
@@ -18,7 +32,7 @@ WHERE call_date = @report_date
 GROUP BY call_date, queue_id
 ORDER BY call_date, queue_id;
 
--- Gold: odczyt tego samego raportu z gotowego agregatu.
+-- 4. Gold z gotowym raportem dla tego samego dnia. Wynik ma być zgodny z zapytaniem 3.
 SELECT
   call_date,
   queue_id,
